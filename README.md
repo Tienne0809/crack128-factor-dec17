@@ -33,16 +33,26 @@ produces
 
 - Strip prime factors up to 47 by trial division; smooth numbers and small
   leftovers finish here.
-- Decide primality with the seven-base Miller-Rabin set
-  (2, 325, 9375, 28178, 450775, 9780504, 1795265022), which is exact for
-  every integer below 2^64, so strong pseudoprimes and Carmichael numbers
-  are judged correctly.
-- For composites, strip further prime factors up to 1000, split perfect
-  squares by their root, and split what remains with Pollard's rho using
-  Brent's cycle search and a batched gcd every 128 steps. Starts are drawn
-  from a deterministic generator seeded by the number itself, so repeated
+- Decide primality with a deterministic Miller-Rabin set chosen by size:
+  the seven-base set (2, 325, 9375, 28178, 450775, 9780504, 1795265022)
+  that is exact for every integer below 2^64, and smaller proven sets
+  (2, 7, 61 below 4,759,123,141; 2, 3, 5, 7, 11 below 2,152,302,898,747)
+  for the smaller factors the search produces. Strong pseudoprimes and
+  Carmichael numbers are judged correctly at every size.
+- For composites, strip further prime factors up to 1000 and split perfect
+  squares by their root.
+- Split the composite remainders that are left with Pollard's rho using
+  Brent's cycle search — run on up to eight remainders at once. Their
+  product is formed and the polynomial iteration runs modulo that product:
+  each remainder's residue evolves exactly as in a separate search, but one
+  big-integer multiply-mod in C advances every lane at once instead of one
+  Python loop iteration per lane. A batched gcd every 512 steps reveals
+  when a lane has collided modulo one of its prime factors; that lane is
+  isolated, removed from the product, and the search continues on the
+  rest. Any lane the packed search does not split falls back to a plain
+  Brent search seeded deterministically by the number itself, so repeated
   runs write identical bytes.
-- Repeated inputs are answered from a cache; input and output move as single
+- Repeated inputs share one factorization; input and output move as single
   byte strings to keep overhead low.
 
 ## License
